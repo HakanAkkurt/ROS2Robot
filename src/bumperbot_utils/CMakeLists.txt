@@ -21,6 +21,7 @@ install(PROGRAMS
   ${PROJECT_NAME}/patrol_node.py
   ${PROJECT_NAME}/yolo_detection_monitor.py
   ${PROJECT_NAME}/follow_me_node.py
+  ${PROJECT_NAME}/object_search_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

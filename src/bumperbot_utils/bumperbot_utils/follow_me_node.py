@@ -5,19 +5,20 @@ from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import String, Float32
 import json
 
+# Start node with namespace: ros2 run bumperbot_utils follow_me_node --ros-args -r __ns:=/leader
 class FollowMeNode(Node):
     def __init__(self):
         super().__init__('follow_me_node')
         
         # --- Publishers ---
-        self.goal_pub = self.create_publisher(PoseStamped, '/goal_pose', 10)
-        self.servo_pan_pub = self.create_publisher(Float32, '/servo_s2', 10)
-        self.servo_tilt_pub = self.create_publisher(Float32, '/servo_s3', 10)
+        self.goal_pub = self.create_publisher(PoseStamped, 'goal_pose', 10)
+        self.servo_pan_pub = self.create_publisher(Float32, 'servo_s2', 10)
+        self.servo_tilt_pub = self.create_publisher(Float32, 'servo_s3', 10)
         
         # --- Subscribers ---
         # Subscribing to YOLO detections sent as a JSON string
         self.subscription = self.create_subscription(
-            String, '/camera/yolo_detections', self.listener_callback, 10)
+            String, 'camera/yolo_detections', self.listener_callback, 10)
 
         # --- Settings & Calibration ---
         self.img_w = 640.0
