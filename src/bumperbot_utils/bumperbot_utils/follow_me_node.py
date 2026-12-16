@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
+import json
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import String, Float32
-import json
+
 
 # Start node with namespace: ros2 run bumperbot_utils follow_me_node --ros-args -r __ns:=/leader
 class FollowMeNode(Node):
     def __init__(self):
         super().__init__('follow_me_node')
-        
+
+        ns = self.get_namespace().strip("/")
+        self.base_frame = f"{ns}/base_link" if ns else "base_link"
+
         # --- Publishers ---
         self.goal_pub = self.create_publisher(PoseStamped, 'goal_pose', 10)
         self.servo_pan_pub = self.create_publisher(Float32, 'servo_s2', 10)
         self.servo_tilt_pub = self.create_publisher(Float32, 'servo_s3', 10)
-        
+
         # --- Subscribers ---
         # Subscribing to YOLO detections sent as a JSON string
         self.subscription = self.create_subscription(
@@ -25,39 +29,42 @@ class FollowMeNode(Node):
         self.img_h = 480.0
         self.center_x = self.img_w / 2.0
         self.center_y = self.img_h / 2.0
-        
+
         # Current Servo states
         self.current_pan = 90.0
         self.current_tilt = 45.0
-        
+
         # P-Gain for visual servoing (speed of camera tracking)
         self.pan_gain = 0.075
         self.tilt_gain = 0.075
 
         self.last_goal_time = self.get_clock().now()
-        
-        self.get_logger().info('Enhanced FollowMe Node (with Camera Tracking) started!')
+
+        self.get_logger().info(
+            f"Enhanced FollowMe Node started in '{self.get_namespace()}' with frame '{self.base_frame}'!"
+        )
 
     def listener_callback(self, msg):
         try:
             detections = json.loads(msg.data)
         except json.JSONDecodeError:
             return
-        
+
         for det in detections:
             if det['class'] == 'cell phone':
                 x_c, y_c, w, h = det['bbox']
                 area = w * h
+                if area <= 0:
+                    continue
 
                 # --- SETTINGS ---
                 deadzone_x = 25.0
-                deadzone_y = 15.0  
+                deadzone_y = 15.0
                 smoothing_factor = 0.3
-                
+
                 # CAMERA TRACKING (Servos)
-                # These remain fully dynamic (tracking X and Y)
                 error_x = self.center_x - x_c
-                error_y = self.center_y - y_c 
+                error_y = self.center_y - y_c
 
                 target_pan = self.current_pan
                 target_tilt = self.current_tilt
@@ -76,21 +83,13 @@ class FollowMeNode(Node):
                     self.servo_pan_pub.publish(Float32(data=float(self.current_pan)))
                     self.servo_tilt_pub.publish(Float32(data=float(self.current_tilt)))
 
-                # ROBOT MOVEMENT (Nav2) 
-                # Calculating distance based on area (calibrated for cell phone)
-                # For a 'person' object 40000
-                raw_distance = 1.0 * (5000.0 / area) 
-                
-                # Safety clamp for small room, robot moves max 2.5m
+                # ROBOT MOVEMENT (Nav2)
+                raw_distance = 1.0 * (5000.0 / area)
                 clamped_dist = max(0.0, min(2.5, raw_distance))
-                
-                # We want to maintain a 0.6m distance from the object
-                # positive = move forward, negative = move backward
                 target_offset_x = clamped_dist - 0.6
 
                 now = self.get_clock().now()
                 if (now - self.last_goal_time).nanoseconds > 6e8:
-                    # Send a goal if the required movement is more than 10cm
                     if abs(target_offset_x) > 0.1:
                         self.send_nav2_goal_linear(target_offset_x)
                         self.last_goal_time = now
@@ -100,20 +99,17 @@ class FollowMeNode(Node):
         """Sends a PoseStamped goal strictly on the robot's X-axis"""
         goal = PoseStamped()
         goal.header.stamp = self.get_clock().now().to_msg()
-        goal.header.frame_id = "base_link" 
+        goal.header.frame_id = self.base_frame
 
-        # x_dist > 0: Goal is in front
-        # x_dist < 0: Goal is behind
         goal.pose.position.x = float(x_dist)
-        goal.pose.position.y = 0.0 # Strict linear tracking
+        goal.pose.position.y = 0.0
         goal.pose.position.z = 0.0
-        
-        # Keep neutral orientation relative to base_link
-        goal.pose.orientation.w = 1.0 
+        goal.pose.orientation.w = 1.0
 
         direction = "FORWARD" if x_dist > 0 else "BACKWARD"
-        self.get_logger().info(f'Nav2 Linear Goal: {direction} {abs(x_dist):.2f}m')
+        self.get_logger().info(f'Nav2 Linear Goal ({self.base_frame}): {direction} {abs(x_dist):.2f}m')
         self.goal_pub.publish(goal)
+
 
 def main(args=None):
     rclpy.init(args=args)
@@ -125,6 +121,7 @@ def main(args=None):
     finally:
         node.destroy_node()
         rclpy.shutdown()
+
 
 if __name__ == '__main__':
     main()
