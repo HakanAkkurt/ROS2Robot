@@ -15,10 +15,12 @@ def generate_launch_description():
 
     use_sim_time = LaunchConfiguration("use_sim_time")
     namespace = LaunchConfiguration("namespace")
+    desired_linear_vel = LaunchConfiguration("desired_linear_vel") # Car speed while navigation
 
     # Using PythonExpression to dynamically join the namespace with the frame names at runtime
     param_substitutions = {
         'use_sim_time': use_sim_time,
+        'desired_linear_vel': desired_linear_vel,
         'global_frame': PythonExpression(["'", namespace, "/map'"]),
         'robot_base_frame': PythonExpression(["'", namespace, "/base_footprint'"]),
         'odom_frame': PythonExpression(["'", namespace, "/odom'"]),
@@ -58,9 +60,17 @@ def generate_launch_description():
         executable="behavior_server",
         name="behavior_server",
         output="screen",
-        parameters=[get_rewritten_yaml("behavior_server_a1.yaml")],
+        parameters=[
+            get_rewritten_yaml("behavior_server_a1.yaml"),
+            {
+                "global_frame": PythonExpression(["'", namespace, "/odom'"]),
+                "local_frame": PythonExpression(["'", namespace, "/odom'"]),
+                "robot_base_frame": PythonExpression(["'", namespace, "/base_footprint'"]),
+                "use_sim_time": use_sim_time,
+            },
+        ],
     )
-    
+
     nav2_bt_navigator = Node(
         package="nav2_bt_navigator",
         executable="bt_navigator",
@@ -105,6 +115,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("use_sim_time", default_value="true"),
         DeclareLaunchArgument("namespace", default_value="leader"),
+        DeclareLaunchArgument("desired_linear_vel", default_value="0.15"),
         nav2_controller_server,
         nav2_planner_server,
         nav2_smoother_server,

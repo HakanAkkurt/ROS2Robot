@@ -11,6 +11,7 @@ behavior_server:
       plugin: "nav2_behaviors::Wait"
       
     global_frame: odom
+    local_frame: base_footprint
     robot_base_frame: base_footprint
     transform_tolerance: 0.1
     use_sim_time: true

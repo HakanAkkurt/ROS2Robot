@@ -24,7 +24,7 @@ controller_server:
 
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 0.15 # Car speed while navigation
+      desired_linear_vel: 0.3 # Car speed while navigation
       min_linear_velocity: 0.0
       lookahead_dist: 0.6
       min_lookahead_dist: 0.4
