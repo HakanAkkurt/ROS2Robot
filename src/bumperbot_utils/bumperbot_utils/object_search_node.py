@@ -5,11 +5,14 @@ import time
 from typing import List, Optional, Tuple
 
 import rclpy
+from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from rclpy.time import Time
 from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import Odometry
 from std_msgs.msg import String
+import tf2_ros
 
 
 def yaw_from_quaternion(x: float, y: float, z: float, w: float) -> float:
@@ -26,15 +29,14 @@ def quaternion_from_yaw(yaw: float) -> Tuple[float, float, float, float]:
 
 
 class ObjectSearchNode(Node):
-    """Nav2-based search node using local sliding-window goals (no full SLAM map required)
-    and fast stuck fallback, without camera servo tracking.
-    """
+    """Nav2-based search node using local sliding-window goals in <ns>/map."""
 
     def __init__(self):
         super().__init__("object_search_node")
 
         ns = self.get_namespace().strip("/")
         prefix = f"{ns}/" if ns else ""
+        self.map_frame = f"{prefix}map"
         self.odom_frame = f"{prefix}odom"
         self.base_frame = f"{prefix}base_link"
 
@@ -44,14 +46,11 @@ class ObjectSearchNode(Node):
         self.declare_parameter("odom_topic", "odom")
         self.declare_parameter("cmd_vel_topic", "cmd_vel")
         self.declare_parameter("goal_pose_topic", "goal_pose")
-        self.declare_parameter("bt_log_topic", "behavior_tree_log")
 
-        # Sliding-window exploration parameters (1-2 m local window around robot)
+        # Sliding-window exploration parameters (local window around robot)
         self.declare_parameter("window_step_dist", 1.0)
         self.declare_parameter("goal_reach_dist", 0.35)
         self.declare_parameter("goal_timeout_sec", 6.0)
-        self.declare_parameter("stuck_check_sec", 2.2)
-        self.declare_parameter("stuck_min_move_m", 0.08)
         self.declare_parameter("target_lost_timeout", 3.0)
         self.declare_parameter("control_rate", 5.0)
 
@@ -67,13 +66,10 @@ class ObjectSearchNode(Node):
         odom_topic = str(self.get_parameter("odom_topic").value)
         cmd_vel_topic = str(self.get_parameter("cmd_vel_topic").value)
         goal_pose_topic = str(self.get_parameter("goal_pose_topic").value)
-        bt_log_topic = str(self.get_parameter("bt_log_topic").value)
 
         self.window_step_dist = float(self.get_parameter("window_step_dist").value)
         self.goal_reach_dist = float(self.get_parameter("goal_reach_dist").value)
         self.goal_timeout_sec = float(self.get_parameter("goal_timeout_sec").value)
-        self.stuck_check_sec = float(self.get_parameter("stuck_check_sec").value)
-        self.stuck_min_move_m = float(self.get_parameter("stuck_min_move_m").value)
         self.target_lost_timeout = float(self.get_parameter("target_lost_timeout").value)
         control_rate = float(self.get_parameter("control_rate").value)
 
@@ -83,19 +79,20 @@ class ObjectSearchNode(Node):
         self.approach_tolerance = float(self.get_parameter("approach_tolerance").value)
         self.goal_publish_interval = float(self.get_parameter("goal_publish_interval").value)
 
-        # Robot pose in odom frame
-        self.x = 0.0
-        self.y = 0.0
-        self.yaw = 0.0
+        # TF buffer & listener for pose lookup in <ns>/map
+        self.tf_buffer = tf2_ros.Buffer()
+        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+
+        # Fallback odometry pose
+        self.odom_x = 0.0
+        self.odom_y = 0.0
+        self.odom_yaw = 0.0
         self.has_odom = False
 
-        # Sliding-window search & stuck-fallback state
+        # Sliding-window search state
         self.state = "SEARCHING"  # SEARCHING -> APPROACHING -> ARRIVED_STOPPED
         self.active_goal: Optional[Tuple[float, float]] = None
         self.active_goal_sent_time = 0.0
-        self.goal_start_x = 0.0
-        self.goal_start_y = 0.0
-        self.force_next_goal = False
         self.heading_offsets = [0.0, 0.55, -0.55, 1.15, -1.15, 1.85, -1.85]
         self.heading_idx = 0
 
@@ -111,32 +108,37 @@ class ObjectSearchNode(Node):
 
         self.create_subscription(Odometry, odom_topic, self.odom_callback, qos_profile_sensor_data)
         self.create_subscription(String, detections_topic, self.detections_callback, 10)
-        self.create_subscription(String, bt_log_topic, self.bt_log_callback, 10)
 
         self.timer = self.create_timer(1.0 / control_rate, self.control_loop)
         self.get_logger().info(
             f"ObjectSearchNode started in '{self.get_namespace()}' "
-            f"(odom='{self.odom_frame}', base='{self.base_frame}'), target='{self.target_object}'."
+            f"(map='{self.map_frame}', base='{self.base_frame}'), target='{self.target_object}'."
         )
 
     def odom_callback(self, msg: Odometry):
         pos = msg.pose.pose.position
         ori = msg.pose.pose.orientation
-        self.x = float(pos.x)
-        self.y = float(pos.y)
-        self.yaw = yaw_from_quaternion(ori.x, ori.y, ori.z, ori.w)
+        self.odom_x = float(pos.x)
+        self.odom_y = float(pos.y)
+        self.odom_yaw = yaw_from_quaternion(ori.x, ori.y, ori.z, ori.w)
         self.has_odom = True
 
-    def bt_log_callback(self, msg: String):
-        """Force a new sliding-window goal quickly if Nav2 reports a failure or abort."""
-        if self.state != "SEARCHING":
-            return
-        text = msg.data.lower()
-        if any(token in text for token in ("failure", "aborted", "failed", "cancel")):
-            self.force_next_goal = True
-            self.get_logger().warn(
-                "Nav2 BT failure/abort detected -> forcing next sliding-window goal."
+    def _get_robot_pose_in_frame(self, target_frame: str) -> Optional[Tuple[float, float, float]]:
+        """Return (x, y, yaw) of base_frame inside target_frame using TF, or odom fallback."""
+        try:
+            tf = self.tf_buffer.lookup_transform(
+                target_frame,
+                self.base_frame,
+                Time(),
+                timeout=Duration(seconds=0.1),
             )
+            t = tf.transform.translation
+            r = tf.transform.rotation
+            return (float(t.x), float(t.y), yaw_from_quaternion(r.x, r.y, r.z, r.w))
+        except tf2_ros.TransformException:
+            if target_frame == self.odom_frame and self.has_odom:
+                return (self.odom_x, self.odom_y, self.odom_yaw)
+            return None
 
     def _publish_stop(self):
         if not self.stop_sent:
@@ -158,23 +160,20 @@ class ObjectSearchNode(Node):
         self.stop_sent = False
         self.goal_pub.publish(goal)
 
-    def _send_next_sliding_window_goal(self, now: float):
-        """Send a single short-range goal in the local sliding window around current odom pose."""
+    def _send_next_sliding_window_goal(self, now: float, x: float, y: float, yaw: float, frame_id: str):
+        """Send a single short-range goal in the local sliding window around current pose."""
         offset = self.heading_offsets[self.heading_idx % len(self.heading_offsets)]
         self.heading_idx += 1
 
-        target_yaw = self.yaw + offset
-        gx = self.x + self.window_step_dist * math.cos(target_yaw)
-        gy = self.y + self.window_step_dist * math.sin(target_yaw)
+        target_yaw = yaw + offset
+        gx = x + self.window_step_dist * math.cos(target_yaw)
+        gy = y + self.window_step_dist * math.sin(target_yaw)
 
-        self.goal_start_x = self.x
-        self.goal_start_y = self.y
         self.active_goal = (gx, gy)
         self.active_goal_sent_time = now
-        self.force_next_goal = False
-        self._publish_pose_goal(self.odom_frame, gx, gy, target_yaw)
+        self._publish_pose_goal(frame_id, gx, gy, target_yaw)
         self.get_logger().info(
-            f"Sliding-window goal -> ({gx:.2f}, {gy:.2f}) in '{self.odom_frame}'"
+            f"Sliding-window goal -> ({gx:.2f}, {gy:.2f}) in '{frame_id}'"
         )
 
     def _extract_matching_detections(self, payload: str) -> List[dict]:
@@ -228,7 +227,6 @@ class ObjectSearchNode(Node):
         if self.state == "SEARCHING":
             self.state = "APPROACHING"
             self.active_goal = None
-            self.force_next_goal = False
             dist_str = (
                 f"{self.latest_estimated_dist:.2f}m"
                 if self.latest_estimated_dist is not None
@@ -246,40 +244,32 @@ class ObjectSearchNode(Node):
                 self.state = "SEARCHING"
                 self.latest_estimated_dist = None
                 self.active_goal = None
-                self.force_next_goal = False
                 self.stop_sent = False
                 self.get_logger().info(
                     f"Target '{self.target_object}' lost. Resuming sliding-window search."
                 )
 
         if self.state == "SEARCHING":
-            if not self.has_odom:
+            pose = self._get_robot_pose_in_frame(self.map_frame)
+            goal_frame = self.map_frame
+            if pose is None and self.has_odom:
+                pose = (self.odom_x, self.odom_y, self.odom_yaw)
+                goal_frame = self.odom_frame
+            if pose is None:
                 return
 
-            need_new_goal = self.active_goal is None or self.force_next_goal
+            rx, ry, ryaw = pose
+            need_new_goal = self.active_goal is None
             if not need_new_goal and self.active_goal is not None:
                 gx, gy = self.active_goal
-                dist_to_goal = math.hypot(gx - self.x, gy - self.y)
+                dist_to_goal = math.hypot(gx - rx, gy - ry)
                 elapsed = now - self.active_goal_sent_time
-                moved_from_start = math.hypot(
-                    self.x - self.goal_start_x, self.y - self.goal_start_y
-                )
 
-                timed_out = elapsed > self.goal_timeout_sec
-                stuck_no_progress = (elapsed >= self.stuck_check_sec) and (
-                    moved_from_start < self.stuck_min_move_m
-                )
-
-                if dist_to_goal <= self.goal_reach_dist or timed_out or stuck_no_progress:
-                    if stuck_no_progress:
-                        self.get_logger().warn(
-                            f"Stuck detected (moved {moved_from_start:.2f}m in {elapsed:.1f}s) "
-                            "-> switching sliding-window goal."
-                        )
+                if dist_to_goal <= self.goal_reach_dist or elapsed > self.goal_timeout_sec:
                     need_new_goal = True
 
             if need_new_goal:
-                self._send_next_sliding_window_goal(now)
+                self._send_next_sliding_window_goal(now, rx, ry, ryaw, goal_frame)
             return
 
         if self.state == "APPROACHING":
