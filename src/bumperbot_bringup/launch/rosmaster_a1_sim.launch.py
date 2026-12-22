@@ -115,25 +115,26 @@ def generate_launch_description():
 
             # YOLO Detection
             # Needs the camera in gazebo.launch.py to be enabled for this to work
-            Node(
-                package='bumperbot_utils',
-                executable='yolo_detection_monitor.py',
-                name='yolo_detection_monitor',
-                parameters=[{
-                    'use_sim_time': use_sim_time
-                }],
-                 output='screen'
-            ),
-
             # Node(
-            #     package='bumperbot_vision',
-            #     executable='undistort_image.py',
-            #     name='undistort_image',
+            #     package='bumperbot_utils',
+            #     executable='yolo_detection_monitor.py',
+            #     name='yolo_detection_monitor',
             #     parameters=[{
             #         'use_sim_time': use_sim_time
             #     }],
             #      output='screen'
-            # )
+            # ),
+
+            # Undistort Image CPP Node, because Ubuntu 24.04 does not have image_transport_py package, so we need to use C++ for this node
+            Node(
+                package='bumperbot_vision',
+                executable='undistort_image',
+                name='undistort_image',
+                parameters=[{
+                    'use_sim_time': use_sim_time
+                }],
+                 output='screen'
+            )
         ]
     )
 

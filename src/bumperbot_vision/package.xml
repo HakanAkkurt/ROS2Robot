@@ -10,6 +10,7 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
 
+  <depend>rclcpp</depend>
   <depend>rclpy</depend>
   <depend>image_transport</depend>
   <depend>image_transport_plugins</depend>

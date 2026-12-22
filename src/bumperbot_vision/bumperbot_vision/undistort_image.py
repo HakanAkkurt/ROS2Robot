@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, CameraInfo
 from cv_bridge import CvBridge
 from image_geometry import PinholeCameraModel
 import numpy as np
-
 
 class UndistortImageNode(Node):
     def __init__(self):
@@ -24,20 +24,20 @@ class UndistortImageNode(Node):
             Image,
             f'{self.camera_name_}/image_raw',
             self.image_callback,
-            10
+            qos_profile_sensor_data
         )
 
         info_sub = self.create_subscription(
             CameraInfo,
             f'{self.camera_name_}/camera_info',
             self.image_info_callback,
-            10
+            qos_profile_sensor_data
         )
 
         self.undistort_image_pub_ = self.create_publisher(
             Image,
             f'{self.camera_name_}/image_rect',
-            10
+            qos_profile_sensor_data
         )
 
         self.get_logger().info(f'Undistort node started for {self.camera_name_}')
