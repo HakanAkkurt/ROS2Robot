@@ -25,12 +25,6 @@ def generate_launch_description():
         default_value="true"
     )
 
-    use_display_arg = DeclareLaunchArgument(
-        'use_display',
-        default_value='true',
-        description='Whether to display the YOLO OpenCV window'
-    )
-
     namespace_arg = DeclareLaunchArgument(
         "namespace",
         default_value="leader",
@@ -120,15 +114,25 @@ def generate_launch_description():
             ),
 
             # YOLO Detection
+            # Needs the camera in gazebo.launch.py to be enabled for this to work
+            Node(
+                package='bumperbot_utils',
+                executable='yolo_detection_monitor.py',
+                name='yolo_detection_monitor',
+                parameters=[{
+                    'use_sim_time': use_sim_time
+                }],
+                 output='screen'
+            ),
+
             # Node(
-            #     package='bumperbot_utils',
-            #     executable='yolo_detection_monitor.py',
-            #     name='yolo_detection_monitor',
+            #     package='bumperbot_vision',
+            #     executable='undistort_image.py',
+            #     name='undistort_image',
             #     parameters=[{
-            #         'use_display': LaunchConfiguration('use_display'),
             #         'use_sim_time': use_sim_time
             #     }],
-            #     output='screen'
+            #      output='screen'
             # )
         ]
     )
@@ -136,7 +140,6 @@ def generate_launch_description():
     return LaunchDescription([
         use_sim_time_arg,
         use_slam_arg,
-        use_display_arg,
         namespace_arg,
         robot_group
     ])
