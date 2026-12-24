@@ -115,7 +115,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("use_sim_time", default_value="true"),
         DeclareLaunchArgument("namespace", default_value="leader"),
-        DeclareLaunchArgument("desired_linear_vel", default_value="0.15"),
+        DeclareLaunchArgument("desired_linear_vel", default_value="0.3"),
         nav2_controller_server,
         nav2_planner_server,
         nav2_smoother_server,

@@ -29,11 +29,9 @@ private:
 
   image_transport::Publisher undistort_image_pub_;
 
-  void imageCallback(
-    const sensor_msgs::msg::Image::ConstSharedPtr & image_msg);
+  void imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg);
 
-  void imageInfoCallback(
-    const sensor_msgs::msg::CameraInfo::ConstSharedPtr & info_msg);
+  void imageInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & info_msg);
 
   image_geometry::PinholeCameraModel model_;
   std::string camera_name_;

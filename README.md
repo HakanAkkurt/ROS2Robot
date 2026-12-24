@@ -34,6 +34,8 @@ sudo apt install libserial-dev
 <br>
 sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup
 <br>
+sudo apt-get install ros-$ROS_DISTRO-image-transport*
+<br>
 <br>
 ### Open RViz with namespace ###
 ros2 run rviz2 rviz2 --ros-args -r __ns:=/leader

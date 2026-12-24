@@ -114,7 +114,6 @@ def generate_launch_description():
             ),
 
             # YOLO Detection
-            # Needs the camera in gazebo.launch.py to be enabled for this to work
             # Node(
             #     package='bumperbot_utils',
             #     executable='yolo_detection_monitor.py',
@@ -130,6 +129,16 @@ def generate_launch_description():
                 package='bumperbot_vision',
                 executable='undistort_image',
                 name='undistort_image',
+                parameters=[{
+                    'use_sim_time': use_sim_time
+                }],
+                 output='screen'
+            ),
+
+             Node(
+                package='bumperbot_vision',
+                executable='image_processing',
+                name='image_processing',
                 parameters=[{
                     'use_sim_time': use_sim_time
                 }],
