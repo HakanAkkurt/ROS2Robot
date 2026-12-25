@@ -41,14 +41,11 @@ class BallFollower(Node):
             qos_profile_sensor_data,
         )
 
-        camera_prefix = f'{self.camera_name.strip("/")}/' if self.camera_name.strip('/') else ''
-
         self.detection_pub = self.create_publisher(
             Image,
-            f'{camera_prefix}ball_detection',
+            f'{self.camera_name}/ball_detection',
             qos_profile_sensor_data,
         )
-
 
         self.ball_pose_pub = self.create_publisher(
             PoseStamped, 'goal_update', 10)
