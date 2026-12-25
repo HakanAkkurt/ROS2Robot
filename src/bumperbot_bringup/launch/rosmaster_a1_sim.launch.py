@@ -136,9 +136,9 @@ def generate_launch_description():
             ),
 
              Node(
-                package='bumperbot_vision',
-                executable='image_processing',
-                name='image_processing',
+                package='bumperbot_navigation',
+                executable='ball_follower',
+                name='ball_follower',
                 parameters=[{
                     'use_sim_time': use_sim_time
                 }],
