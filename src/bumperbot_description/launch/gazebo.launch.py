@@ -113,14 +113,22 @@ def generate_launch_description():
             "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
             "/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
             "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
-            "/camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
-            "/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo"
+            # "/camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
+            # "/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo"
+            "/left_camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
+            "/left_camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
+            "/right_camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
+            "/right_camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo"
         ],
         remappings=[
             ('/imu', 'imu/out'), # Relative path stays inside namespace
             ('/scan', 'scan'), 
-            ('/camera/image_raw', 'camera/image_raw'),
-            ('/camera/camera_info', 'camera/camera_info')
+            # ('/camera/image_raw', 'camera/image_raw'),
+            # ('/camera/camera_info', 'camera/camera_info')
+            ('/left_camera/image_raw', 'left_camera/image_raw'),
+            ('/left_camera/camera_info', 'left_camera/camera_info'),
+            ('/right_camera/image_raw', 'right_camera/image_raw'),
+            ('/right_camera/camera_info', 'right_camera/camera_info')
         ]
     )
 

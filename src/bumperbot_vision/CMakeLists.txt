@@ -6,9 +6,13 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
 find_package(rclpy REQUIRED)
 find_package(image_transport REQUIRED)
 find_package(image_transport_plugins REQUIRED)
+find_package(point_cloud_transport REQUIRED)
+find_package(point_cloud_transport_plugins REQUIRED)
+find_package(message_filters REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(image_geometry REQUIRED)
@@ -18,6 +22,9 @@ set(dependencies
   rclcpp
   image_transport
   image_transport_plugins
+  point_cloud_transport
+  point_cloud_transport_plugins
+  message_filters
   sensor_msgs
   cv_bridge
   image_geometry
@@ -41,6 +48,11 @@ add_executable(image_processing
 )
 ament_target_dependencies(image_processing ${dependencies})
 
+add_executable(stereo_vision
+  src/stereo_vision.cpp
+)
+ament_target_dependencies(stereo_vision ${dependencies})
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   set(ament_cmake_copyright_FOUND TRUE)
@@ -51,6 +63,7 @@ endif()
 install(TARGETS
   undistort_image
   image_processing
+  stereo_vision
   DESTINATION lib/${PROJECT_NAME}
 )
 

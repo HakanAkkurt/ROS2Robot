@@ -130,15 +130,27 @@ def generate_launch_description():
                 executable='undistort_image',
                 name='undistort_image',
                 parameters=[{
-                    'use_sim_time': use_sim_time
+                    'use_sim_time': use_sim_time,
+                    'camera_name' : 'left_camera'
                 }],
                  output='screen'
             ),
 
-             Node(
-                package='bumperbot_navigation',
-                executable='ball_follower',
-                name='ball_follower',
+            Node(
+                package='bumperbot_vision',
+                executable='undistort_image',
+                name='undistort_image',
+                parameters=[{
+                    'use_sim_time': use_sim_time,
+                    'camera_name' : 'right_camera'
+                }],
+                 output='screen'
+            ),
+
+            Node(
+                package='bumperbot_vision',
+                executable='stereo_vision',
+                name='stereo_vision',
                 parameters=[{
                     'use_sim_time': use_sim_time
                 }],
