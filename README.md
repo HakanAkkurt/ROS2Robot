@@ -37,10 +37,12 @@ sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup
 sudo apt-get install ros-$ROS_DISTRO-image-transport*
 <br>
 <br>
-### Open RViz with namespace ###
+### Open RViz with namespace
 ros2 run rviz2 rviz2 --ros-args -r __ns:=/leader
 <br>
 #### Dockerfile with ROS2 Jazzy and all dependencies run command:
+<br>
+cd "Folder with Dockerfile"
 <br>
 docker build -t bumperbot-hailo-jazzy .
 <br>
