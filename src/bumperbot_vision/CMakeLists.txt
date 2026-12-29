@@ -68,6 +68,8 @@ install(TARGETS
 )
 
 install(PROGRAMS
+  ${PROJECT_NAME}/feature_detector.py
+  ${PROJECT_NAME}/optical_flow.py
   ${PROJECT_NAME}/undistort_image.py
   DESTINATION lib/${PROJECT_NAME}
 )
