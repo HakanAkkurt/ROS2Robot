@@ -42,6 +42,7 @@ class OpticalFlow(Node):
         try:
             current_image = self.bridge.imgmsg_to_cv2(image_msg, "bgr8")
             current_image_gray = cv2.cvtColor(current_image, cv2.COLOR_BGR2GRAY)
+        
         except Exception as e:
             self.get_logger().error(f"Failed to convert image: {e}")
             return
@@ -52,14 +53,15 @@ class OpticalFlow(Node):
             
             if not curr_keypoints:
                 self.get_logger().warn("No features detected to track.")
+                
                 return
 
             self.prev_points = np.array([kp.pt for kp in curr_keypoints], dtype=np.float32).reshape(-1, 1, 2)
             self.prev_image = current_image_gray.copy()
+            
             return
 
-        curr_points, status, error = cv2.calcOpticalFlowPyrLK(
-            self.prev_image, current_image_gray, self.prev_points, None)
+        curr_points, status, error = cv2.calcOpticalFlowPyrLK(self.prev_image, current_image_gray, self.prev_points, None)
         
         # Filter good matches
         good_prev_points = []
