@@ -67,6 +67,11 @@ install(TARGETS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+install(
+  DIRECTORY launch config
+  DESTINATION share/${PROJECT_NAME}
+)
+
 install(PROGRAMS
   ${PROJECT_NAME}/feature_detector.py
   ${PROJECT_NAME}/optical_flow.py

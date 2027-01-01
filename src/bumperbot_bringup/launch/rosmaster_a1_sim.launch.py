@@ -37,7 +37,7 @@ def generate_launch_description():
     pkg_localization = get_package_share_directory("bumperbot_localization")
     pkg_mapping = get_package_share_directory("bumperbot_mapping")
     pkg_navigation = get_package_share_directory("bumperbot_navigation")
-    pkg_utils = get_package_share_directory("bumperbot_utils")
+    pkg_vision = get_package_share_directory("bumperbot_vision")
 
     launch_params = {
         "use_sim_time": use_sim_time
@@ -64,15 +64,6 @@ def generate_launch_description():
                     os.path.join(pkg_controller, "launch", "controller_rosmaster_a1_sim.launch.py")
                 ]),
                 launch_arguments=launch_params.items()
-            ),
-
-            # Odometry Node
-            Node(
-                package="bumperbot_controller",
-                executable="ackermann_odometry_sim.py",
-                name="ackermann_odometry_sim",
-                output="screen",
-                parameters=[launch_params]
             ),
             
             # Localization (AMCL) - active if SLAM is false
@@ -124,38 +115,23 @@ def generate_launch_description():
             #      output='screen'
             # ),
 
-            # Undistort Image CPP Node, because Ubuntu 24.04 does not have image_transport_py package, so we need to use C++ for this node
-            Node(
-                package='bumperbot_vision',
-                executable='undistort_image',
-                name='undistort_image',
-                parameters=[{
-                    'use_sim_time': use_sim_time,
-                    'camera_name' : 'left_camera'
-                }],
-                 output='screen'
+            # Odometry Node
+            # Node(
+            #     package="bumperbot_controller",
+            #     executable="ackermann_odometry_sim.py",
+            #     name="ackermann_odometry_sim",
+            #     output="screen",
+            #     parameters=[launch_params]
+            # ),
+
+            # Visual Odometry
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource([
+                    os.path.join(pkg_vision, "launch", "visual_odometry.launch.py")
+                ]),
+                launch_arguments=launch_params.items()
             ),
 
-            Node(
-                package='bumperbot_vision',
-                executable='undistort_image',
-                name='undistort_image',
-                parameters=[{
-                    'use_sim_time': use_sim_time,
-                    'camera_name' : 'right_camera'
-                }],
-                 output='screen'
-            ),
-
-            Node(
-                package='bumperbot_vision',
-                executable='stereo_vision',
-                name='stereo_vision',
-                parameters=[{
-                    'use_sim_time': use_sim_time
-                }],
-                 output='screen'
-            )
         ]
     )
 

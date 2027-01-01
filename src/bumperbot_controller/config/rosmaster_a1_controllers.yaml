@@ -50,7 +50,7 @@
       use_stamped_vel: true
       
       base_frame_id: base_footprint
-      odom_frame_id: odom
+      odom_frame_id: wheel_odom #odom
       
       update_rate: 100
       
